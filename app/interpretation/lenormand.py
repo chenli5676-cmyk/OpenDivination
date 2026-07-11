@@ -1,109 +1,74 @@
 """Lenormand interpretation module."""
 
-from typing import Dict, Any, List
-from app.interpretation.base import BaseInterpreter, InterpretationRequest, InterpretationResponse
+from app.interpretation.base import BaseInterpreter
+from app.engines.lenormand import LenormandReading
 
 
 class LenormandInterpreter(BaseInterpreter):
-    """Interpreter for Lenormand card readings."""
+    """Interpreter for Lenormand readings."""
 
-    # Card meanings
-    CARD_MEANINGS = {
-        "Rider": "News, movement, progress",
-        "Clover": "Luck, happiness, small fortune",
-        "Ship": "Journey, travel, change, transition",
-        "House": "Home, family, stability",
-        "Tree": "Health, growth, strength",
-        "Clouds": "Confusion, obscurity, uncertainty",
-        "Snake": "Deception, complications, enemies",
-        "Coffin": "Endings, closure, finality",
-        "Bouquet": "Gifts, love, beauty, pleasure",
-        "Whip": "Conflict, tension, punishment",
-        "Heart": "Love, affection, emotions",
-        "Ring": "Commitment, contracts, promises",
-        "Sun": "Success, happiness, clarity, energy",
-        "Moon": "Emotions, cycles, intuition",
-        "Key": "Success, solution, certainty",
-        "Fish": "Money, abundance, business",
-    }
+    def _load_templates(self) -> None:
+        """Load Lenormand interpretation templates."""
+        self.templates = {
+            "intro": "Lenormand Reading Interpretation",
+            "narrative": "Card Narrative",
+        }
 
-    def __init__(self):
-        """Initialize Lenormand interpreter."""
-        super().__init__()
-        self.card_meanings = self.CARD_MEANINGS
-
-    def interpret(self, request: InterpretationRequest) -> InterpretationResponse:
-        """Generate Lenormand interpretation.
+    def interpret(self, reading: LenormandReading) -> str:
+        """Interpret a Lenormand reading.
         
         Args:
-            request: InterpretationRequest containing card data
+            reading: LenormandReading object
             
         Returns:
-            InterpretationResponse
+            Interpretation text
         """
-        context = request.context
-        detail_level = request.detail_level
-
-        # Generate interpretation
-        if detail_level == "brief":
-            summary = self._get_brief_interpretation(context)
-        elif detail_level == "detailed":
-            summary = self._get_detailed_interpretation(context)
-        else:
-            summary = self._get_medium_interpretation(context)
-
-        # Extract keywords
-        keywords = self._extract_keywords(context)
-
-        # Generate advice
-        advice = self._generate_advice(context)
-
-        return InterpretationResponse(
-            summary=summary,
-            keywords=keywords,
-            advice=advice,
+        lines = []
+        
+        # Header
+        lines.append("# Lenormand Reading\n")
+        lines.append(f"**Spread Type**: {reading.spread_type}")
+        lines.append(f"**Reading Time**: {reading.timestamp.strftime('%Y-%m-%d %H:%M')}\n")
+        
+        if reading.question:
+            lines.append(f"**Question**: {reading.question}\n")
+        
+        # Cards in order
+        lines.append("## Cards in Order\n")
+        
+        for i, card in enumerate(reading.cards_drawn):
+            lines.append(f"**{i + 1}. {card}**\n")
+        
+        # Interpretation approach
+        lines.append("## Interpretation Approach")
+        lines.append(
+            "Lenormand cards speak directly and clearly. Read them in sequence to understand the narrative. "
+            "Notice patterns, themes, and card combinations. The sequence tells a story about your situation.\n"
         )
-
-    def _get_brief_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate brief Lenormand interpretation."""
-        cards = context.get("cards", [])
-        if cards:
-            meanings = [self.card_meanings.get(card, card) for card in cards]
-            return " → ".join(meanings)
-        return "No cards drawn."
-
-    def _get_medium_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate medium-level Lenormand interpretation."""
-        cards = context.get("cards", [])
-        spread_type = context.get("spread_type", "unknown")
-
-        lines = [f"Lenormand {spread_type} Spread:\n"]
-
-        for i, card in enumerate(cards):
-            meaning = self.card_meanings.get(card, "Unknown meaning")
-            lines.append(f"{i + 1}. {card}: {meaning}")
-
-        if len(cards) > 1:
-            lines.append(f"\nCombined Reading:")
-            lines.append("The sequence suggests a flowing narrative from left to right.")
-
-        return "\n".join(lines)
-
-    def _get_detailed_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate detailed Lenormand interpretation."""
-        return self._get_medium_interpretation(context) + "\n\nCard interactions and positional significance..."
-
-    def _extract_keywords(self, context: Dict[str, Any]) -> List[str]:
-        """Extract keywords from Lenormand reading."""
-        cards = context.get("cards", [])
-        return cards if isinstance(cards, list) else []
-
-    def _generate_advice(self, context: Dict[str, Any]) -> str:
-        """Generate Lenormand advice."""
-        cards = context.get("cards", [])
-        negative_cards = [card for card in cards if card in ["Clouds", "Snake", "Coffin", "Whip"]]
-
-        if negative_cards:
-            return "Challenge cards are present. Address obstacles directly and seek clarity."
-        else:
-            return "The reading shows positive flow. Move forward with confidence."
+        
+        # Card relationships
+        if len(reading.cards_drawn) >= 3:
+            lines.append("## Card Combinations\n")
+            lines.append(
+                "In Lenormand, adjacent cards often interact and modify each other's meanings. "
+                "Look at pairs and clusters to refine your understanding.\n"
+            )
+        
+        # Grand Tableau note
+        if reading.spread_type == "grand_tableau":
+            lines.append(self.add_note(
+                "Grand Tableau uses all 36 cards. This comprehensive spread reveals all aspects of a situation with great detail."
+            ))
+        
+        return "".join(lines)
+    
+    def add_note(self, text: str) -> str:
+        """Add a general note.
+        
+        Args:
+            text: Note text
+            
+        Returns:
+            Formatted note
+        """
+        return f"\n📝 **Note**: {text}\n"

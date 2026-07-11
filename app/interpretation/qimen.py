@@ -1,166 +1,129 @@
 """Qimen interpretation module."""
 
-from typing import Dict, Any, List
-from app.interpretation.base import BaseInterpreter, InterpretationRequest, InterpretationResponse
+from typing import Dict, List, Optional
+from app.interpretation.base import BaseInterpreter
+from app.engines.qimen import QimenChart
 
 
 class QimenInterpreter(BaseInterpreter):
     """Interpreter for Qimen Dunjia readings."""
 
-    # Gate meanings
     GATE_MEANINGS = {
         "休": {
-            "upright": "Rest, recovery, retreat",
-            "advice": "This is a time for rest and consolidation. Avoid major actions.",
+            "name": "Rest Gate",
+            "meaning": "Rest, stillness, inaction",
+            "advice": "This is a time for rest and recovery. Avoid major decisions.",
         },
         "生": {
-            "upright": "Growth, expansion, new beginnings",
-            "advice": "This is favorable for new projects and initiatives.",
+            "name": "Life Gate",
+            "meaning": "Growth, expansion, birth",
+            "advice": "Good time for new initiatives and growth.",
         },
         "伤": {
-            "upright": "Injury, damage, conflict",
-            "advice": "Caution is needed. Avoid confrontation and risky decisions.",
+            "name": "Injury Gate",
+            "meaning": "Injury, harm, difficulty",
+            "advice": "Be cautious and careful in this period.",
         },
         "杈": {
-            "upright": "Blockage, closure, stagnation",
-            "advice": "Things are blocked. Patience and waiting are required.",
+            "name": "Barrier Gate",
+            "meaning": "Obstruction, blockage, limitation",
+            "advice": "Patience is required. Don't force issues.",
         },
         "阀": {
-            "upright": "Leisure, openness, vacancy",
-            "advice": "A time for reflection and planning without external pressure.",
+            "name": "Leisure Gate",
+            "meaning": "Leisure, relaxation, planning",
+            "advice": "Good time for reflection and planning.",
         },
         "五": {
-            "upright": "Equilibrium, neutrality, balance",
-            "advice": "Situations are balanced. Any action will have mixed results.",
+            "name": "Five Gate",
+            "meaning": "Balance, equilibrium, neutrality",
+            "advice": "Neutral energy. Maintain balance.",
         },
         "开": {
-            "upright": "Opening, breakthrough, expansion",
-            "advice": "This is favorable for new ventures and opportunities.",
+            "name": "Open Gate",
+            "meaning": "Opening, breakthrough, success",
+            "advice": "Favorable time for progress and expansion.",
         },
         "惊": {
-            "upright": "Surprise, shock, sudden change",
-            "advice": "Unexpected developments are likely. Stay flexible and alert.",
+            "name": "Shock Gate",
+            "meaning": "Surprise, shock, change",
+            "advice": "Be prepared for unexpected developments.",
         },
     }
 
-    # Star meanings
     STAR_MEANINGS = {
-        "蒲": "Positive energy, auspiciousness",
-        "羅": "Negativity, obstacles, setbacks",
+        "蒲": "Prosperity, wealth, growth",
+        "羅": "Misfortune, difficulty, challenge",
         "光": "Brightness, clarity, illumination",
-        "丁": "Completion, arrival, conjunction",
-        "奇": "Oddness, strangeness, irregularity",
-        "悲": "Sadness, sorrow, depression",
-        "辔": "Deviation, divergence, separation",
-        "败": "Defeat, loss, failure",
+        "丁": "Stability, order, structure",
+        "奇": "Strangeness, peculiarity, oddity",
+        "悲": "Sorrow, sadness, melancholy",
+        "辔": "Abundance, wealth, prosperity",
+        "败": "Defeat, failure, misfortune",
+        "懒": "Laziness, inertia, stagnation",
     }
 
-    def __init__(self):
-        """Initialize Qimen interpreter."""
-        super().__init__()
-        self.gate_meanings = self.GATE_MEANINGS
-        self.star_meanings = self.STAR_MEANINGS
-
-    def interpret(self, request: InterpretationRequest) -> InterpretationResponse:
-        """Generate Qimen interpretation.
-        
-        Args:
-            request: InterpretationRequest containing chart data
-            
-        Returns:
-            InterpretationResponse
-        """
-        context = request.context
-        detail_level = request.detail_level
-
-        # Extract key information
-        used_gate = context.get("used_gate", "")
-        used_star = context.get("used_star", "")
-        chart_type = context.get("chart_type", "Yang")
-
-        # Generate interpretation based on detail level
-        if detail_level == "brief":
-            summary = self._get_brief_interpretation(context)
-        elif detail_level == "detailed":
-            summary = self._get_detailed_interpretation(context)
-        else:
-            summary = self._get_medium_interpretation(context)
-
-        # Extract keywords
-        keywords = self._extract_keywords(context)
-
-        # Generate advice
-        advice = self._generate_advice(context)
-
-        return InterpretationResponse(
-            summary=summary,
-            keywords=keywords,
-            advice=advice,
-        )
-
-    def _get_brief_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate brief Qimen interpretation."""
-        used_gate = context.get("used_gate", "")
-        used_star = context.get("used_star", "")
-
-        gate_info = self.gate_meanings.get(used_gate, {})
-        star_info = self.star_meanings.get(used_star, "Unknown")
-
-        lines = [
-            f"Gate {used_gate}: {gate_info.get('upright', 'Unknown')}",
-            f"Star {used_star}: {star_info}",
-        ]
-        return " ".join(lines)
-
-    def _get_medium_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate medium-level Qimen interpretation."""
-        used_gate = context.get("used_gate", "")
-        used_star = context.get("used_star", "")
-        chart_type = context.get("chart_type", "Yang")
-
-        gate_info = self.gate_meanings.get(used_gate, {})
-        star_info = self.star_meanings.get(used_star, "Unknown")
-
-        lines = [
-            f"Chart Type: {chart_type}",
-            f"Gate {used_gate}: {gate_info.get('upright', 'Unknown')}",
-            f"Star {used_star}: {star_info}",
-            f"\nCombined Meaning:",
-            f"The combination of Gate {used_gate} and Star {used_star} suggests...",
-            gate_info.get("advice", "Consider the current conditions carefully."),
-        ]
-        return "\n".join(lines)
-
-    def _get_detailed_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate detailed Qimen interpretation."""
-        # Would include palace analysis, hidden stems, etc.
-        return self._get_medium_interpretation(context) + "\n\nDetailed palace analysis..."
-
-    def _extract_keywords(self, context: Dict[str, Any]) -> List[str]:
-        """Extract keywords from Qimen reading."""
-        used_gate = context.get("used_gate", "")
-        used_star = context.get("used_star", "")
-        chart_type = context.get("chart_type", "")
-
-        keywords = [used_gate, used_star, chart_type]
-
-        # Add gate-specific keywords
-        gate_keywords_map = {
-            "休": ["rest", "recovery", "waiting"],
-            "生": ["growth", "expansion", "new beginning"],
-            "伤": ["conflict", "difficulty", "obstacle"],
-            "杈": ["blockage", "closure", "stagnation"],
-            "阀": ["leisure", "planning", "reflection"],
-            "五": ["balance", "neutrality", "equilibrium"],
-            "开": ["opening", "breakthrough", "expansion"],
-            "惊": ["surprise", "shock", "change"],
+    def _load_templates(self) -> None:
+        """Load Qimen interpretation templates."""
+        self.templates = {
+            "intro": "Qimen Dunjia Analysis",
+            "gate_section": "Gate Analysis",
+            "star_section": "Star Influence",
+            "recommendation": "Recommendations",
         }
 
-        keywords.extend(gate_keywords_map.get(used_gate, []))
-        return keywords
-
-    def _generate_advice(self, context: Dict[str, Any]) -> str:
-        """Generate Qimen advice."""
-        used_gate = context.get("used_gate", "")
-        gate_info = self.gate_meanings.get(used_gate, {})
-        return gate_info.get("advice", "Proceed mindfully with awareness of the current conditions.")
+    def interpret(self, chart: QimenChart) -> str:
+        """Interpret a Qimen chart.
+        
+        Args:
+            chart: QimenChart object
+            
+        Returns:
+            Interpretation text
+        """
+        lines = []
+        
+        # Header
+        lines.append("# Qimen Dunjia (奇门遁甲) Reading\n")
+        lines.append(f"**Reading Time**: {chart.timestamp.strftime('%Y-%m-%d %H:%M')}")
+        lines.append(f"**Chart Type**: {chart.chart_type}\n")
+        
+        # Basic information
+        lines.append("## Time Information")
+        lines.append(self.format_list([
+            f"Year: {chart.year_ganzhi}",
+            f"Month: {chart.month_ganzhi}",
+            f"Day: {chart.day_ganzhi}",
+            f"Hour: {chart.hour_ganzhi}",
+        ]))
+        
+        # Gate interpretation
+        lines.append("## Used Gate")
+        gate_info = self.GATE_MEANINGS.get(chart.used_gate, {})
+        if gate_info:
+            lines.append(f"**{gate_info['name']}** - {chart.used_gate}\n")
+            lines.append(f"{gate_info['meaning']}\n")
+        
+        # Star interpretation
+        lines.append("## Used Star")
+        star_meaning = self.STAR_MEANINGS.get(chart.used_star, "Unknown meaning")
+        lines.append(f"{chart.used_star}: {star_meaning}\n")
+        
+        # Central palace analysis
+        if chart.central_palace:
+            lines.append("## Central Palace (Core Situation)")
+            cp = chart.central_palace
+            lines.append(self.format_list([
+                f"Gate: {cp.gate}",
+                f"Star: {cp.star}",
+                f"Heavenly Stem: {cp.heaven_stem}",
+                f"Earthly Branch: {cp.earth_branch}",
+            ]))
+        
+        # Recommendations
+        lines.append(self.add_recommendation(
+            f"Focus on the {gate_info.get('name', 'current')} energy. "
+            f"{gate_info.get('advice', 'Proceed with awareness.')}"
+        ))
+        
+        return "".join(lines)

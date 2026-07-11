@@ -1,85 +1,89 @@
 """Base interpretation framework for all divination systems."""
 
 from abc import ABC, abstractmethod
-from typing import Any, Dict, Optional, List
-from pydantic import BaseModel
-
-
-class InterpretationRequest(BaseModel):
-    """Base request for interpretation."""
-    context: Dict[str, Any]
-    question: Optional[str] = None
-    detail_level: str = "medium"  # brief, medium, detailed
-
-
-class InterpretationResponse(BaseModel):
-    """Base response for interpretation."""
-    summary: str
-    detailed: Optional[str] = None
-    keywords: List[str]
-    advice: Optional[str] = None
+from typing import Any, Dict, List, Optional
+from datetime import datetime
 
 
 class BaseInterpreter(ABC):
-    """Abstract base class for all interpreters."""
+    """Base class for all divination system interpreters."""
 
-    def __init__(self):
-        """Initialize interpreter."""
-        self.templates = {}
-        self.keywords_db = {}
-
-    @abstractmethod
-    def interpret(self, request: InterpretationRequest) -> InterpretationResponse:
-        """Generate interpretation.
+    def __init__(self, language: str = "en"):
+        """Initialize interpreter.
         
         Args:
-            request: InterpretationRequest
-            
-        Returns:
-            InterpretationResponse
+            language: Language code ("en", "zh", etc.)
+        """
+        self.language = language
+        self.templates = {}
+        self._load_templates()
+
+    @abstractmethod
+    def _load_templates(self) -> None:
+        """Load interpretation templates.
+        
+        Should be implemented by subclasses.
         """
         pass
 
-    def _get_brief_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate brief interpretation.
+    @abstractmethod
+    def interpret(self, reading_data: Any) -> str:
+        """Generate interpretation from reading data.
         
         Args:
-            context: Reading context
+            reading_data: Reading object (varies by system)
             
         Returns:
-            Brief interpretation text
+            Interpretation text
         """
-        return "Brief interpretation placeholder."
+        pass
 
-    def _get_detailed_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate detailed interpretation.
+    def format_section(self, title: str, content: str, indent: int = 0) -> str:
+        """Format a section of interpretation.
         
         Args:
-            context: Reading context
+            title: Section title
+            content: Section content
+            indent: Indentation level
             
         Returns:
-            Detailed interpretation text
+            Formatted section
         """
-        return "Detailed interpretation placeholder."
+        indent_str = "  " * indent
+        return f"{indent_str}## {title}\n{indent_str}{content}\n"
 
-    def _extract_keywords(self, context: Dict[str, Any]) -> List[str]:
-        """Extract keywords from context.
+    def format_list(self, items: List[str], indent: int = 0) -> str:
+        """Format a bulleted list.
         
         Args:
-            context: Reading context
+            items: List items
+            indent: Indentation level
             
         Returns:
-            List of relevant keywords
+            Formatted list
         """
-        return []
+        indent_str = "  " * indent
+        lines = [f"{indent_str}- {item}" for item in items]
+        return "\n".join(lines) + "\n"
 
-    def _generate_advice(self, context: Dict[str, Any]) -> str:
-        """Generate actionable advice.
+    def add_recommendation(self, text: str) -> str:
+        """Add recommendation section.
         
         Args:
-            context: Reading context
+            text: Recommendation text
             
         Returns:
-            Advice text
+            Formatted recommendation
         """
-        return "Consider the reading and take action aligned with your values."
+        return f"\n💡 **Recommendation**: {text}\n"
+
+    def add_warning(self, text: str) -> str:
+        """Add warning section.
+        
+        Args:
+            text: Warning text
+            
+        Returns:
+            Formatted warning
+        """
+        return f"\n⚠️ **Note**: {text}\n"

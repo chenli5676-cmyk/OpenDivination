@@ -1,128 +1,83 @@
 """Liuyao interpretation module."""
 
-from typing import Dict, Any, List
-from app.interpretation.base import BaseInterpreter, InterpretationRequest, InterpretationResponse
+from typing import Dict, Optional
+from app.interpretation.base import BaseInterpreter
+from app.engines.liuyao import LiuyaoReading
 
 
 class LiuyaoInterpreter(BaseInterpreter):
-    """Interpreter for Liuyao (Six Line) readings."""
+    """Interpreter for Liuyao (Six Lines) readings."""
 
-    # Hexagram meanings (simplified - only first few)
-    HEXAGRAM_MEANINGS = {
-        1: {"name": "乾乾", "meaning": "Pure creation, strong action, beginnings"},
-        2: {"name": "坤坤", "meaning": "Receptivity, yielding, foundations"},
-        3: {"name": "屯屯", "meaning": "Difficulty at beginning, chaos, potential"},
-        4: {"name": "蒙蒙", "meaning": "Youthful folly, inexperience, learning"},
-        5: {"name": "需需", "meaning": "Waiting, patience, timing"},
-        6: {"name": "試試", "meaning": "Conflict, opposition, tension"},
+    HEXAGRAM_KEYWORDS = {
+        1: "Creation, beginnings, strong action",
+        2: "Receptivity, yielding, nurturing",
+        3: "Difficulty, chaos, newness",
+        4: "Youthful folly, inexperience",
+        5: "Waiting, patience, timing",
+        # ... (would continue for all 64 hexagrams)
     }
 
-    # Line position meanings
-    LINE_POSITIONS = {
-        1: "Foundation, beginning, initial conditions",
-        2: "Development, early stage, establishment",
-        3: "Transition, critical point, change",
-        4: "Peak, plateau, consolidation",
-        5: "Decline, waning influence, ending",
-        6: "Conclusion, completion, new beginning",
-    }
+    def _load_templates(self) -> None:
+        """Load Liuyao interpretation templates."""
+        self.templates = {
+            "intro": "I Ching (Liuyao) Analysis",
+            "present": "Present Situation",
+            "changing": "Changing Lines",
+            "future": "Future Tendency",
+        }
 
-    def __init__(self):
-        """Initialize Liuyao interpreter."""
-        super().__init__()
-        self.hexagram_meanings = self.HEXAGRAM_MEANINGS
-        self.line_positions = self.LINE_POSITIONS
-
-    def interpret(self, request: InterpretationRequest) -> InterpretationResponse:
-        """Generate Liuyao interpretation.
+    def interpret(self, reading: LiuyaoReading) -> str:
+        """Interpret a Liuyao reading.
         
         Args:
-            request: InterpretationRequest containing reading data
+            reading: LiuyaoReading object
             
         Returns:
-            InterpretationResponse
+            Interpretation text
         """
-        context = request.context
-        detail_level = request.detail_level
-
-        # Extract key information
-        present_hex_num = context.get("present_hexagram_number", 0)
-        future_hex_num = context.get("future_hexagram_number")
-        changing_lines = context.get("changing_lines", [])
-
-        # Generate interpretation
-        if detail_level == "brief":
-            summary = self._get_brief_interpretation(context)
-        elif detail_level == "detailed":
-            summary = self._get_detailed_interpretation(context)
+        lines = []
+        
+        # Header
+        lines.append("# I Ching Reading (六爻 - Liuyao)\n")
+        lines.append(f"**Reading Time**: {reading.timestamp.strftime('%Y-%m-%d %H:%M')}")
+        lines.append(f"**Method**: {reading.method}\n")
+        
+        if reading.question:
+            lines.append(f"**Question**: {reading.question}\n")
+        
+        # Present situation
+        lines.append("## Present Situation")
+        hex_info = reading.present_hexagram
+        lines.append(f"**Hexagram #{hex_info.hexagram_number}: {hex_info.hexagram_name}**\n")
+        lines.append(f"Trigrams: {hex_info.lower_trigram} (lower) / {hex_info.upper_trigram} (upper)\n")
+        
+        # Line breakdown
+        lines.append("### Six Lines (from bottom to top)")
+        for line in hex_info.lines:
+            line_type = "Yang (Solid)" if "Yang" in line.line_type.value else "Yin (Broken)"
+            lines.append(f"  **{line.hexagram_position}**: {line_type}")
+        lines.append()
+        
+        # Changing lines
+        if reading.changing_lines:
+            lines.append(f"## Changing Lines")
+            lines.append(f"Lines changing at positions: {', '.join(map(str, reading.changing_lines))}\n")
+            
+            if reading.future_hexagram:
+                lines.append("## Future Tendency (Transformation)")
+                fut_hex = reading.future_hexagram
+                lines.append(f"**Hexagram #{fut_hex.hexagram_number}: {fut_hex.hexagram_name}**\n")
+                lines.append(f"The changing lines transform the situation toward this new state.\n")
         else:
-            summary = self._get_medium_interpretation(context)
-
-        # Extract keywords
-        keywords = self._extract_keywords(context)
-
-        # Generate advice
-        advice = self._generate_advice(context)
-
-        return InterpretationResponse(
-            summary=summary,
-            keywords=keywords,
-            advice=advice,
+            lines.append(self.add_recommendation(
+                "No changing lines indicate a stable situation. The present hexagram fully describes your situation."
+            ))
+        
+        # Interpretation
+        lines.append("## Overall Interpretation")
+        lines.append(
+            "Consider how the primary hexagram and any transformations relate to your question. "
+            "Changing lines indicate dynamic movement and evolution of the situation.\n"
         )
-
-    def _get_brief_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate brief Liuyao interpretation."""
-        present_hex_num = context.get("present_hexagram_number", 0)
-        hex_info = self.hexagram_meanings.get(present_hex_num, {})
-
-        return f"Hexagram {present_hex_num}: {hex_info.get('meaning', 'Unknown')}"
-
-    def _get_medium_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate medium-level Liuyao interpretation."""
-        present_hex_num = context.get("present_hexagram_number", 0)
-        future_hex_num = context.get("future_hexagram_number")
-        changing_lines = context.get("changing_lines", [])
-
-        hex_info = self.hexagram_meanings.get(present_hex_num, {})
-
-        lines = [
-            f"Present Situation - Hexagram {present_hex_num}: {hex_info.get('meaning', 'Unknown')}",
-        ]
-
-        if changing_lines:
-            lines.append(f"\nChanging Lines (positions): {', '.join(map(str, changing_lines))}")
-            for line_pos in changing_lines:
-                if 1 <= line_pos <= 6:
-                    lines.append(f"  Line {line_pos}: {self.line_positions[line_pos]}")
-
-        if future_hex_num:
-            future_info = self.hexagram_meanings.get(future_hex_num, {})
-            lines.append(f"\nFuture Development - Hexagram {future_hex_num}: {future_info.get('meaning', 'Unknown')}")        
-        return "\n".join(lines)
-
-    def _get_detailed_interpretation(self, context: Dict[str, Any]) -> str:
-        """Generate detailed Liuyao interpretation."""
-        return self._get_medium_interpretation(context) + "\n\nDetailed line analysis..."
-
-    def _extract_keywords(self, context: Dict[str, Any]) -> List[str]:
-        """Extract keywords from Liuyao reading."""
-        present_hex_num = context.get("present_hexagram_number", 0)
-        hex_info = self.hexagram_meanings.get(present_hex_num, {})
-        changing_lines = context.get("changing_lines", [])
-
-        keywords = [hex_info.get("name", f"Hex {present_hex_num}")]
-
-        if changing_lines:
-            keywords.append("transformation")
-            keywords.append("change")
-
-        return keywords
-
-    def _generate_advice(self, context: Dict[str, Any]) -> str:
-        """Generate Liuyao advice."""
-        changing_lines = context.get("changing_lines", [])
-
-        if changing_lines:
-            return "The changing lines indicate transformation ahead. Be prepared for evolution in your situation."
-        else:
-            return "The hexagram shows a stable situation. Continue your current course with awareness."
+        
+        return "".join(lines)
